@@ -3,7 +3,7 @@ package com.jerrycode.gym_services.data.vo;
 import com.jerrycode.gym_services.utils.Status;
 import lombok.Data;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity

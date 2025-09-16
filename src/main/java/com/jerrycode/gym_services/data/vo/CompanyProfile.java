@@ -3,7 +3,7 @@ package com.jerrycode.gym_services.data.vo;
 import com.jerrycode.gym_services.utils.Language;
 import lombok.*;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
@@ -18,6 +18,12 @@ public class CompanyProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // One-to-One relationship with User
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true, nullable = false)
+    @ToString.Exclude // Prevent circular reference in toString
+    private User user;
 
     @Column(name = "logo")
     private String logo;
@@ -62,6 +68,7 @@ public class CompanyProfile {
     private LocalDateTime companySubscriptionEndDate;
 
     @Enumerated(EnumType.STRING)
+    @Builder.Default
     private Language preferredLanguage = Language.SW;
 
     @Column(name = "created_at")
@@ -91,6 +98,7 @@ public class CompanyProfile {
     public String toString() {
         return "CompanyProfile{" +
                 "id=" + id +
+                ", userId=" + (user != null ? user.getId() : null) +
                 ", logo='" + logo + '\'' +
                 ", companyName='" + companyName + '\'' +
                 ", companyEmail='" + companyEmail + '\'' +
@@ -110,5 +118,4 @@ public class CompanyProfile {
                 ", updatedAt=" + updatedAt +
                 '}';
     }
-
 }

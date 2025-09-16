@@ -9,4 +9,5 @@ public interface CompanyProfileManager {
     Response<CompanyProfileResponse> updateOrCreateCompanyProfile(CompanyProfileRequest request, MultipartFile logo);
     Response<CompanyProfileResponse> getCompanyProfile();
     Response<CompanyProfileResponse> deleteCompanyProfile();
+    Response<CompanyProfileResponse> getCompanyProfileByUserId(Long userId);
 }

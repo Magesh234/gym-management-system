@@ -5,7 +5,7 @@ import com.jerrycode.gym_services.data.vo.CompanyProfile;
 import com.jerrycode.gym_services.utils.Language;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 
 @Component
 public class CompanyProfileDataInitializer {

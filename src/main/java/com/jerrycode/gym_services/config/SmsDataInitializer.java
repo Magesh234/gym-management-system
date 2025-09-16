@@ -10,7 +10,7 @@ import com.jerrycode.gym_services.utils.SMSProvider;
 import com.jerrycode.gym_services.utils.Status;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.time.LocalDateTime;
 
 @Component

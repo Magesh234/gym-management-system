@@ -3,8 +3,8 @@ package com.jerrycode.gym_services.request;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
-import javax.persistence.Column;
-import javax.validation.constraints.Email;
+import jakarta.persistence.Column;
+import jakarta.validation.constraints.Email;
 import java.time.LocalDate;
 
 @Data

@@ -2,7 +2,7 @@ package com.jerrycode.gym_services.data.vo;
 
 import com.jerrycode.gym_services.utils.SMSProvider;
 import lombok.*;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;

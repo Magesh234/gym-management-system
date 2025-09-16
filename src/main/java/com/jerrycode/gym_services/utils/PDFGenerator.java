@@ -9,12 +9,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockServletContext;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.context.WebContext;
+import org.thymeleaf.context.Context;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Locale;
@@ -42,13 +39,8 @@ public class PDFGenerator {
             long start = System.currentTimeMillis();
             logger.info("Starting PDF generation for invoice id: {}", invoice.getId());
 
-            // Create a web context
-            MockHttpServletRequest request = new MockHttpServletRequest();
-            request.setContextPath("");
-            request.setServletPath("/api/invoice-report");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-            MockServletContext servletContext = new MockServletContext();
-            WebContext context = new WebContext(request, response, servletContext, new Locale("en"));
+            // Create a simple context (no longer using WebContext with Mock objects)
+            Context context = new Context(Locale.ENGLISH);
             context.setVariable("invoice", invoice);
             context.setVariable("company", company);
 

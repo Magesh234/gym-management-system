@@ -1,7 +1,9 @@
 package com.jerrycode.gym_services.business.service;
 
 import com.jerrycode.gym_services.data.dao.CompanyProfileRepository;
+import com.jerrycode.gym_services.data.dao.UserRepository; // You'll need this
 import com.jerrycode.gym_services.data.vo.CompanyProfile;
+import com.jerrycode.gym_services.data.vo.User; // Your User entity
 import com.jerrycode.gym_services.exception.ResourceNotFoundException;
 import com.jerrycode.gym_services.request.CompanyProfileRequest;
 import com.jerrycode.gym_services.response.CompanyProfileResponse;
@@ -11,14 +13,17 @@ import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.persistence.EntityNotFoundException;
+import jakarta.persistence.EntityNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +31,7 @@ public class CompanyProfileService implements CompanyProfileManager {
 
     private static final Logger logger = LoggerFactory.getLogger(CompanyProfileService.class);
     private final CompanyProfileRepository companyProfileRepository;
+    private final UserRepository userRepository; // Add this dependency
     private final ModelMapper modelMapper;
     private final FileStorageService fileStorageService;
 
@@ -36,7 +42,7 @@ public class CompanyProfileService implements CompanyProfileManager {
     public Response<CompanyProfileResponse> updateOrCreateCompanyProfile(CompanyProfileRequest request, MultipartFile logo) {
         Response<CompanyProfileResponse> response = new Response<>();
         try {
-            logger.info("Processing update or create company profile request {}" ,request);
+            logger.info("Processing update or create company profile request {}", request);
 
             // Validate request
             if (request.getCompany_name() == null || request.getCompany_name().isEmpty()) {
@@ -47,16 +53,42 @@ public class CompanyProfileService implements CompanyProfileManager {
                         .build();
             }
 
-            CompanyProfile companyProfile = companyProfileRepository.findById(request.getId())
-                    .orElseThrow(() -> new EntityNotFoundException("CompanyProfile not found"));
+            // Get current user from security context
+            Long currentUserId = getCurrentUserId();
+            if (currentUserId == null) {
+                logger.warn("No authenticated user found");
+                return Response.<CompanyProfileResponse>builder()
+                        .success(false)
+                        .message("Authentication required")
+                        .build();
+            }
 
+            // Find or create company profile for the current user
+            CompanyProfile companyProfile;
+            Optional<CompanyProfile> existingProfile = companyProfileRepository.findByUserId(currentUserId);
+            
+            if (existingProfile.isPresent()) {
+                // Update existing profile
+                companyProfile = existingProfile.get();
+                logger.info("Updating existing company profile for user ID: {}", currentUserId);
+            } else {
+                // Create new profile
+                User user = userRepository.findById(currentUserId)
+                        .orElseThrow(() -> new EntityNotFoundException("User not found with ID: " + currentUserId));
+                
+                companyProfile = CompanyProfile.builder()
+                        .user(user)
+                        .build();
+                logger.info("Creating new company profile for user ID: {}", currentUserId);
+            }
+
+            // Update profile fields
             companyProfile.setCompanyName(request.getCompany_name());
             companyProfile.setAddress(request.getAddress());
             companyProfile.setPhone(request.getPhone());
             companyProfile.setCompanyEmail(request.getCompany_email());
             companyProfile.setDescription(request.getDescription());
             companyProfile.setWebsite(request.getWebsite());
-            companyProfile.setPhone(request.getPhone());
             companyProfile.setAccountName(request.getAccount_name());
             companyProfile.setAccountNumber(request.getAccount_number());
             companyProfile.setFounder(request.getFounder());
@@ -87,7 +119,7 @@ public class CompanyProfileService implements CompanyProfileManager {
                         fileStorageService.deleteLogo(companyProfile.getLogo());
                         logger.info("Deleted old logo: {}", companyProfile.getLogo());
                     } catch (IOException e) {
-                        logger.warn("Failed to delete old logo: {}", e.getMessage(),e);
+                        logger.warn("Failed to delete old logo: {}", e.getMessage(), e);
                     }
                 }
 
@@ -107,19 +139,22 @@ public class CompanyProfileService implements CompanyProfileManager {
             }
 
             response.setSuccess(true);
-            response.setMessage("Company profile updated successfully");
+            response.setMessage(existingProfile.isPresent() ? 
+                "Company profile updated successfully" : "Company profile created successfully");
             response.setData(responseData);
-            logger.info("Company profile updated successfully");
+            logger.info("Company profile {} successfully for user ID: {}", 
+                existingProfile.isPresent() ? "updated" : "created", currentUserId);
+                
         } catch (IOException e) {
-            logger.error("Failed to store company logo: {}", e.getMessage(),e);
+            logger.error("Failed to store company logo: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("Failed to store company logo");
         } catch (Exception e) {
-            logger.error("Unexpected error updating company profile: {}", e.getMessage(),e);
+            logger.error("Unexpected error updating company profile: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Processed update or create company profile response {}",response);
+        logger.info("Processed update or create company profile response {}", response);
         return response;
     }
 
@@ -127,15 +162,26 @@ public class CompanyProfileService implements CompanyProfileManager {
     public Response<CompanyProfileResponse> getCompanyProfile() {
         Response<CompanyProfileResponse> response = new Response<>();
         try {
-            logger.info("Fetching company profile");
-            CompanyProfile companyProfile = companyProfileRepository.findFirst()
-                    .orElseThrow(() -> new ResourceNotFoundException("Company profile not found"));
+            // Get current user's profile instead of first profile
+            Long currentUserId = getCurrentUserId();
+            if (currentUserId == null) {
+                logger.warn("No authenticated user found");
+                return Response.<CompanyProfileResponse>builder()
+                        .success(false)
+                        .message("Authentication required")
+                        .build();
+            }
+
+            logger.info("Fetching company profile for current user ID: {}", currentUserId);
+            CompanyProfile companyProfile = companyProfileRepository.findByUserId(currentUserId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Company profile not found for current user"));
+            
             CompanyProfileResponse responseData = modelMapper.map(companyProfile, CompanyProfileResponse.class);
 
             if (companyProfile.getLogo() != null) {
                 logger.debug("Original logo path from DB: {}", companyProfile.getLogo());
                 String logoUrl = baseUrl + fileStorageService.getLogoUrl(companyProfile.getLogo());
-                logger.info("Generated Image URL: {}", logoUrl);  // Add this line
+                logger.info("Generated Image URL: {}", logoUrl);
                 logger.info("Physical Path: {}", Paths.get(fileStorageService.getFullStoragePath(),
                         companyProfile.getLogo()));
                 responseData.setLogoUrl(logoUrl);
@@ -144,28 +190,71 @@ public class CompanyProfileService implements CompanyProfileManager {
             response.setSuccess(true);
             response.setMessage("Company profile retrieved successfully");
             response.setData(responseData);
-            logger.info("Company profile retrieved successfully");
+            logger.info("Company profile retrieved successfully for user ID: {}", currentUserId);
         } catch (ResourceNotFoundException e) {
-            logger.warn("Company profile not found: {}", e.getMessage(),e);
+            logger.warn("Company profile not found: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage(e.getMessage());
         } catch (Exception e) {
-            logger.error("Unexpected error retrieving company profile: {}", e.getMessage(),e);
+            logger.error("Unexpected error retrieving company profile: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Get company profile response {}",response);
+        logger.info("Get company profile response {}", response);
         return response;
     }
 
+    // Keep this method for admin purposes or specific user lookups
+    public Response<CompanyProfileResponse> getCompanyProfileByUserId(Long userId) {
+        Response<CompanyProfileResponse> response = new Response<>();
+        try {
+            logger.info("Fetching company profile for user ID: {}", userId);
+            CompanyProfile companyProfile = companyProfileRepository.findByUserId(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Company profile not found for user"));
+            
+            CompanyProfileResponse responseData = modelMapper.map(companyProfile, CompanyProfileResponse.class);
+
+            if (companyProfile.getLogo() != null) {
+                logger.debug("Original logo path from DB: {}", companyProfile.getLogo());
+                String logoUrl = baseUrl + fileStorageService.getLogoUrl(companyProfile.getLogo());
+                logger.info("Generated Image URL: {}", logoUrl);
+                responseData.setLogoUrl(logoUrl);
+            }
+
+            response.setSuccess(true);
+            response.setMessage("Company profile retrieved successfully");
+            response.setData(responseData);
+            logger.info("Company profile for user {} retrieved successfully", userId);
+        } catch (ResourceNotFoundException e) {
+            logger.warn("Company profile not found for user {}: {}", userId, e.getMessage());
+            response.setSuccess(false);
+            response.setMessage(e.getMessage());
+        } catch (Exception e) {
+            logger.error("Unexpected error retrieving company profile for user {}: {}", userId, e.getMessage(), e);
+            response.setSuccess(false);
+            response.setMessage("An unexpected error occurred");
+        }
+        logger.info("Get company profile by user ID response {}", response);
+        return response;
+    }
 
     @Override
     public Response<CompanyProfileResponse> deleteCompanyProfile() {
         Response<CompanyProfileResponse> response = new Response<>();
         try {
-            logger.info("Deleting company profile");
-            CompanyProfile companyProfile = companyProfileRepository.findFirst()
-                    .orElseThrow(() -> new ResourceNotFoundException("Company profile not found"));
+            // Delete current user's profile instead of first profile
+            Long currentUserId = getCurrentUserId();
+            if (currentUserId == null) {
+                logger.warn("No authenticated user found");
+                return Response.<CompanyProfileResponse>builder()
+                        .success(false)
+                        .message("Authentication required")
+                        .build();
+            }
+
+            logger.info("Deleting company profile for user ID: {}", currentUserId);
+            CompanyProfile companyProfile = companyProfileRepository.findByUserId(currentUserId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Company profile not found for current user"));
 
             // Delete logo file if exists
             if (companyProfile.getLogo() != null) {
@@ -176,21 +265,54 @@ public class CompanyProfileService implements CompanyProfileManager {
             companyProfileRepository.delete(companyProfile);
             response.setSuccess(true);
             response.setMessage("Company profile deleted successfully");
-            logger.info("Company profile deleted successfully");
+            logger.info("Company profile deleted successfully for user ID: {}", currentUserId);
         } catch (ResourceNotFoundException e) {
-            logger.warn("Company profile not found: {}", e.getMessage(),e);
+            logger.warn("Company profile not found: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage(e.getMessage());
         } catch (IOException e) {
-            logger.error("Failed to delete company logo: {}", e.getMessage(),e);
+            logger.error("Failed to delete company logo: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("Failed to delete company logo");
         } catch (Exception e) {
-            logger.error("Unexpected error deleting company profile: {}", e.getMessage(),e);
+            logger.error("Unexpected error deleting company profile: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Delete company profile response {}",response);
+        logger.info("Delete company profile response {}", response);
         return response;
+    }
+
+    /**
+     * Helper method to get the current authenticated user ID
+     * This assumes you're using Spring Security with JWT or similar authentication
+     */
+    private Long getCurrentUserId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated() && 
+            !authentication.getPrincipal().equals("anonymousUser")) {
+            
+            // This depends on how you store user info in your authentication
+            // Option 1: If you store user ID directly in the principal
+            if (authentication.getPrincipal() instanceof Long) {
+                return (Long) authentication.getPrincipal();
+            }
+            
+            // Option 2: If you have a custom UserDetails implementation
+            if (authentication.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {
+                String username = ((org.springframework.security.core.userdetails.UserDetails) authentication.getPrincipal()).getUsername();
+                // You might need to fetch user by username/email to get ID
+                Optional<User> user = userRepository.findByEmail(username); // or findByUsername
+                return user.map(User::getId).orElse(null);
+            }
+            
+            // Option 3: If principal is username/email string
+            if (authentication.getPrincipal() instanceof String) {
+                String username = (String) authentication.getPrincipal();
+                Optional<User> user = userRepository.findByEmail(username); // or findByUsername
+                return user.map(User::getId).orElse(null);
+            }
+        }
+        return null;
     }
 }

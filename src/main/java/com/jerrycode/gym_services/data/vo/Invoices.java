@@ -1,7 +1,7 @@
 package com.jerrycode.gym_services.data.vo;
 
 import lombok.*;
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,12 +39,13 @@ public class Invoices {
     private String memberPhone;
 
     // Financial fields
-    @Column(name = "amount_paid", nullable = false, precision = 20, scale = 2)
+    @Column(name = "amount_paid", nullable = false)
     private double amountPaid;
 
     @Column(name = "status", nullable = false)
     private String status;
 
+    @Builder.Default
     @Column(name = "paid", nullable = false)
     private boolean paid = true;
 
@@ -55,7 +56,7 @@ public class Invoices {
     @Column(name = "memo")
     private String memo;
 
-    @Column(name = "discount_percentage", precision = 5, scale = 2)
+    @Column(name = "discount_percentage")
     private double discountPercentage;
 
     // Date fields
@@ -109,5 +110,4 @@ public class Invoices {
                 ", updatedAt=" + updatedAt +
                 '}';
     }
-
 }

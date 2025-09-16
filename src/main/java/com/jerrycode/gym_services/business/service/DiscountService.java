@@ -14,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +34,7 @@ public class DiscountService implements DiscountManager {
     public Response<DiscountResponse> addDiscount(DiscountRequest request) {
         Response<DiscountResponse> response = new Response<>();
         try {
-            logger.info("Processing add discount request {}",request);
+            logger.info("Processing add discount request {}", request);
 
             // Validate request
             if (request.getName() == null) {
@@ -68,11 +70,11 @@ public class DiscountService implements DiscountManager {
             response.setData(responseData);
             logger.info("Discount added successfully: {}", responseData.getName());
         } catch (Exception e) {
-            logger.error("Unexpected error adding discount: {}", e.getMessage(),e);
+            logger.error("Unexpected error adding discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Adding discount response {}",response);
+        logger.info("Adding discount response {}", response);
         return response;
     }
 
@@ -98,32 +100,39 @@ public class DiscountService implements DiscountManager {
                             .message("Discount is inactive")
                             .build();
                 }
-                discountPercentage = discount.getPercentage();
+                // Convert BigDecimal to double
+                discountPercentage = discount.getPercentage().doubleValue();
             }
 
-            // Calculate prices
-            double discountFactor = 1 - (discountPercentage / 100.0);
-            double totalPriceUSD = pkg.getPriceUSD() * discountFactor;
-            double totalPriceTZS = pkg.getPriceTZS() * discountFactor;
+            // Calculate prices - Convert double to BigDecimal for precision, then back to double
+            BigDecimal discountFactor = BigDecimal.ONE.subtract(
+                BigDecimal.valueOf(discountPercentage).divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)
+            );
+            
+            BigDecimal priceUSD = BigDecimal.valueOf(pkg.getPriceUSD());
+            BigDecimal priceTZS = BigDecimal.valueOf(pkg.getPriceTZS());
+            
+            BigDecimal totalPriceUSD = priceUSD.multiply(discountFactor);
+            BigDecimal totalPriceTZS = priceTZS.multiply(discountFactor);
 
             Map<String, Double> result = new HashMap<>();
-            result.put("totalPriceUSD", totalPriceUSD);
-            result.put("totalPriceTZS", totalPriceTZS);
+            result.put("totalPriceUSD", totalPriceUSD.doubleValue());
+            result.put("totalPriceTZS", totalPriceTZS.doubleValue());
 
             response.setSuccess(true);
             response.setMessage("Discount calculated successfully");
             response.setData(result);
             logger.info("Discount calculated successfully for packageId: {}", packageId);
         } catch (ResourceNotFoundException e) {
-            logger.warn("Error calculating discount: {}", e.getMessage(),e);
+            logger.warn("Error calculating discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage(e.getMessage());
         } catch (Exception e) {
-            logger.error("Unexpected error calculating discount: {}", e.getMessage(),e);
+            logger.error("Unexpected error calculating discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Calculate discount response {}",response);
+        logger.info("Calculate discount response {}", response);
         return response;
     }
 
@@ -141,11 +150,11 @@ public class DiscountService implements DiscountManager {
             response.setData(discounts);
             logger.info("Retrieved {} discounts", discounts.size());
         } catch (Exception e) {
-            logger.error("Unexpected error retrieving discounts: {}", e.getMessage(),e);
+            logger.error("Unexpected error retrieving discounts: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Getting all discounts response {}",response);
+        logger.info("Getting all discounts response {}", response);
         return response;
     }
 
@@ -163,11 +172,11 @@ public class DiscountService implements DiscountManager {
             response.setData(discounts);
             logger.info("Retrieved {} active discounts", discounts.size());
         } catch (Exception e) {
-            logger.error("Unexpected error retrieving active discounts: {}", e.getMessage(),e);
+            logger.error("Unexpected error retrieving active discounts: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Getting active discounts response {}",response);
+        logger.info("Getting active discounts response {}", response);
         return response;
     }
 
@@ -175,7 +184,7 @@ public class DiscountService implements DiscountManager {
     public Response<DiscountResponse> updateDiscount(Long id, DiscountRequest request) {
         Response<DiscountResponse> response = new Response<>();
         try {
-            logger.info("Updating discount: {} with id: {}", request,id);
+            logger.info("Updating discount: {} with id: {}", request, id);
 
             // Validate request
             if (request.getName() == null || request.getName().isEmpty()) {
@@ -219,15 +228,15 @@ public class DiscountService implements DiscountManager {
             response.setData(responseData);
             logger.info("Discount updated successfully: {}", id);
         } catch (ResourceNotFoundException e) {
-            logger.warn("Error updating discount: {}", e.getMessage(),e);
+            logger.warn("Error updating discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage(e.getMessage());
         } catch (Exception e) {
-            logger.error("Unexpected error updating discount: {}", e.getMessage(),e);
+            logger.error("Unexpected error updating discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Updating discount response {}",response);
+        logger.info("Updating discount response {}", response);
         return response;
     }
 
@@ -247,15 +256,15 @@ public class DiscountService implements DiscountManager {
             response.setData(responseData);
             logger.info("Discount status toggled for id: {}", id);
         } catch (ResourceNotFoundException e) {
-            logger.warn("Error toggling discount: {}", e.getMessage(),e);
+            logger.warn("Error toggling discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage(e.getMessage());
         } catch (Exception e) {
-            logger.error("Unexpected error toggling discount: {}", e.getMessage(),e);
+            logger.error("Unexpected error toggling discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Toggle response for discount {}",response);
+        logger.info("Toggle response for discount {}", response);
         return response;
     }
 
@@ -277,11 +286,11 @@ public class DiscountService implements DiscountManager {
             response.setMessage("Discount deleted successfully");
             logger.info("Discount deleted successfully: {}", id);
         } catch (Exception e) {
-            logger.error("Unexpected error deleting discount: {}", e.getMessage(),e);
+            logger.error("Unexpected error deleting discount: {}", e.getMessage(), e);
             response.setSuccess(false);
             response.setMessage("An unexpected error occurred");
         }
-        logger.info("Deleted discount response response {}",response);
+        logger.info("Deleted discount response {}", response);
         return response;
     }
 }

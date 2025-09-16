@@ -6,7 +6,7 @@ import com.jerrycode.gym_services.utils.Role;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 
 @Component
 public class UserDataInitializer {

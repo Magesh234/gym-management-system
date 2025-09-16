@@ -1,7 +1,7 @@
 package com.jerrycode.gym_services.data.dto;
 
 import lombok.*;
-import javax.validation.constraints.*;
+import jakarta.validation.constraints.*;
 
 @Data
 @NoArgsConstructor

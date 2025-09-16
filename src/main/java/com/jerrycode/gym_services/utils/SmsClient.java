@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
-import org.springframework.util.Base64Utils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
@@ -30,13 +29,13 @@ public class SmsClient {
     private final String smsBalanceUrl;
     private final SmsApiProviderRepository smsApiProviderRepository;
 
-
     public SmsClient(RestTemplate restTemplate,
                      @Value("${easysms.api.url}") String smsApiUrl,
                      @Value("${easysms.api.balance.url}") String smsBalanceUrl,
                      @Value("${easysms.api.key}") String apiKey,
                      @Value("${easysms.api.secret}") String apiSecret,
-                     @Value("${easysms.api.senderid}") String senderId, SmsApiProviderRepository smsApiProviderRepository) {
+                     @Value("${easysms.api.senderid}") String senderId,
+                     SmsApiProviderRepository smsApiProviderRepository) {
         this.restTemplate = restTemplate;
         this.smsApiUrl = smsApiUrl;
         this.apiKey = apiKey;
@@ -48,21 +47,18 @@ public class SmsClient {
 
     public SmsResponse sendSms(String phoneNumber, String message) {
         try {
-            // Prepare headers with Basic Auth
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
             headers.set("Authorization", getBasicAuthHeader());
 
-            // Prepare request body according to Beem API spec
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("source_addr", senderId);
-            requestBody.put("encoding", 0); // 0 for plain text
+            requestBody.put("encoding", 0);
             requestBody.put("message", message);
 
-            // Prepare recipients
             Map<String, Object> recipient = new HashMap<>();
-            recipient.put("recipient_id", 1); // Can be any number, just needs to be unique in the list
+            recipient.put("recipient_id", 1);
             recipient.put("dest_addr", formatPhoneNumber(phoneNumber));
 
             requestBody.put("recipients", Collections.singletonList(recipient));
@@ -76,7 +72,7 @@ public class SmsClient {
                     Map.class
             );
 
-            logger.info("SMS Callback Response {}",response);
+            logger.info("SMS Callback Response {}", response);
 
             if (response.getBody() != null) {
                 Map<String, Object> responseBody = response.getBody();
@@ -131,7 +127,6 @@ public class SmsClient {
             double balance = dataNode.asDouble();
             logger.info("Fetched SMS credit balance: {}", balance);
 
-            // Fetch and update the provider record
             SmsApiProvider provider = smsApiProviderRepository.findTopByOrderByIdAsc()
                     .orElseThrow(() -> new RuntimeException("Provider not found"));
 
@@ -149,25 +144,21 @@ public class SmsClient {
 
     private String getBasicAuthHeader() {
         String auth = apiKey + ":" + apiSecret;
-        byte[] encodedAuth = Base64Utils.encode(auth.getBytes(StandardCharsets.UTF_8));
-        return "Basic " + new String(encodedAuth);
+        String encodedAuth = Base64.getEncoder().encodeToString(auth.getBytes(StandardCharsets.UTF_8));
+        return "Basic " + encodedAuth;
     }
 
     private String formatPhoneNumber(String phoneNumber) {
-        // Remove any non-digit characters
         String digitsOnly = phoneNumber.replaceAll("[^0-9]", "");
 
-        // If number starts with 0, replace with country code (255 for Tanzania)
         if (digitsOnly.startsWith("0")) {
             return "255" + digitsOnly.substring(1);
         }
 
-        // If number starts with +, just remove the +
         if (digitsOnly.startsWith("+")) {
             return digitsOnly.substring(1);
         }
 
-        // Otherwise return as is (assuming it's already in international format)
         return digitsOnly;
     }
 
@@ -177,7 +168,6 @@ public class SmsClient {
             ObjectMapper mapper = new ObjectMapper();
             Map<String, Object> errorDetails = mapper.readValue(responseBody, Map.class);
 
-            // Try to extract error information
             String errorMessage = "SMS failed";
             Integer errorCode = null;
 
@@ -192,10 +182,10 @@ public class SmsClient {
                     false,
                     errorMessage,
                     errorCode,
-                    null,  // requestId
-                    null,  // valid
-                    null,  // invalid
-                    null,  // duplicates
+                    null,
+                    null,
+                    null,
+                    null,
                     errorDetails
             );
         } catch (Exception ex) {

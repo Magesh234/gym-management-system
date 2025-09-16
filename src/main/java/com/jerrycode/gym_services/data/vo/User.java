@@ -8,7 +8,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
@@ -46,6 +46,11 @@ public class User implements UserDetails {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+
+    // One-to-One relationship with CompanyProfile
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @ToString.Exclude // Prevent circular reference in toString
+    private CompanyProfile companyProfile;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -111,5 +116,4 @@ public class User implements UserDetails {
                 ", updatedAt=" + updatedAt +
                 '}';
     }
-
 }

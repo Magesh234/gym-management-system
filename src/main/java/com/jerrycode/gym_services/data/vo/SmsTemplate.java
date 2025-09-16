@@ -4,7 +4,7 @@ import com.jerrycode.gym_services.utils.Language;
 import com.jerrycode.gym_services.utils.TemplateType;
 import lombok.Data;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Date;
 

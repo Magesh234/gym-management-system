@@ -1,6 +1,5 @@
 package com.jerrycode.gym_services.response;
 
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,8 +16,14 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class MonthlyReportResponse {
     private int year;
+    
+    @Builder.Default
     private List<MonthlyCount> members = new ArrayList<>();
+    
+    @Builder.Default
     private List<MonthlyCount> paid = new ArrayList<>();
+    
+    @Builder.Default
     private List<MonthlyAmount> invoices = new ArrayList<>();
 
     @Data

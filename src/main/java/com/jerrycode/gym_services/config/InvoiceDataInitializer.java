@@ -4,7 +4,7 @@ import com.jerrycode.gym_services.data.dao.InvoiceRepository;
 import com.jerrycode.gym_services.data.vo.Invoices;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import java.time.LocalDate;
 
 @Component

@@ -1,13 +1,17 @@
 package com.jerrycode.gym_services.business.service;
 
 import com.jerrycode.gym_services.config.JwtService;
+import com.jerrycode.gym_services.data.dao.CompanyProfileRepository;
 import com.jerrycode.gym_services.data.dao.UserRepository;
 import com.jerrycode.gym_services.data.vo.AccessToken;
+import com.jerrycode.gym_services.data.vo.CompanyProfile;
 import com.jerrycode.gym_services.data.vo.User;
 import com.jerrycode.gym_services.exception.ResourceNotFoundException;
 import com.jerrycode.gym_services.request.LoginRequest;
 import com.jerrycode.gym_services.request.PasswordUpdateRequest;
 import com.jerrycode.gym_services.request.UserRequest;
+import com.jerrycode.gym_services.response.CompanyProfileResponse;
+import com.jerrycode.gym_services.response.LoginResponse;
 import com.jerrycode.gym_services.response.Response;
 import com.jerrycode.gym_services.response.UserResponse;
 import com.jerrycode.gym_services.utils.ObjectFactory;
@@ -15,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -40,12 +45,17 @@ public class AuthenticationService implements AuthenticationManager {
 
     protected Logger logger = LoggerFactory.getLogger(AuthenticationService.class);
     private final UserRepository userRepository;
+    private final CompanyProfileRepository companyProfileRepository; // Added for company profile lookup
     private final ModelMapper modelMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final org.springframework.security.authentication.AuthenticationManager authenticationManager;
+    private final FileStorageService fileStorageService; // Added for logo URL generation
 
-    public Response<UserResponse> login(LoginRequest request) {
+    @Value("${app.base-url}")
+    private String baseUrl;
+
+    public Response<LoginResponse> login(LoginRequest request) {
         logger.info("Login request {}", request);
         try {
             // Authenticate user
@@ -63,57 +73,87 @@ public class AuthenticationService implements AuthenticationManager {
             // Check additional conditions
             if (!user.isEnabled()) {
                 logger.warn("Login failed: Disabled account for {}", request);
-                return Response.<UserResponse>builder()
+                return Response.<LoginResponse>builder()
                         .success(false)
                         .message("Account is disabled")
                         .build();
             }
 
-            // Generate token and response
+            // Generate token and map user to response
             AccessToken token = jwtService.generateToken(user);
             UserResponse userResponse = modelMapper.map(user, UserResponse.class);
-            logger.info("Login successful for {}", request);
-            return Response.<UserResponse>builder()
-                    .success(true)
-                    .message("Login successful")
+            
+            // Fetch company profile if exists
+            CompanyProfileResponse companyProfileResponse = null;
+            try {
+                CompanyProfile companyProfile = companyProfileRepository.findByUserId(user.getId())
+                        .orElse(null);
+                
+                if (companyProfile != null) {
+                    companyProfileResponse = modelMapper.map(companyProfile, CompanyProfileResponse.class);
+                    
+                    // Set logo URL if exists
+                    if (companyProfile.getLogo() != null) {
+                        String logoUrl = baseUrl + fileStorageService.getLogoUrl(companyProfile.getLogo());
+                        companyProfileResponse.setLogoUrl(logoUrl);
+                        logger.info("Added company profile logo URL: {}", logoUrl);
+                    }
+                    logger.info("Found company profile for user {}", user.getId());
+                } else {
+                    logger.info("No company profile found for user {}", user.getId());
+                }
+            } catch (Exception e) {
+                logger.warn("Error fetching company profile for user {}: {}", user.getId(), e.getMessage());
+                // Continue with login even if company profile fetch fails
+            }
+
+            // Create enhanced login response
+            LoginResponse loginResponse = LoginResponse.builder()
                     .token(token.getToken())
                     .ability(user.getRole())
-                    .data(userResponse)
+                    .user(userResponse)
+                    .companyProfile(companyProfileResponse)
+                    .build();
+
+            logger.info("Login successful for {}", request);
+            return Response.<LoginResponse>builder()
+                    .success(true)
+                    .message("Login successful")
+                    .data(loginResponse)
                     .build();
 
         } catch (BadCredentialsException e) {
             logger.warn("Login failed: Invalid credentials for {}", request, e);
-            return Response.<UserResponse>builder()
+            return Response.<LoginResponse>builder()
                     .success(false)
                     .message("Invalid email or password")
                     .build();
         } catch (ResourceNotFoundException e) {
             logger.warn("Login failed: {}", e.getMessage(), e);
-            return Response.<UserResponse>builder()
+            return Response.<LoginResponse>builder()
                     .success(false)
                     .message("User not found")
                     .build();
         } catch (LockedException e) {
             logger.warn("Login failed: Locked account for {}", request);
-            return Response.<UserResponse>builder()
+            return Response.<LoginResponse>builder()
                     .success(false)
                     .message("Account is locked due to too many attempts")
                     .build();
         } catch (AuthenticationException e) {
             logger.warn("Login failed: {}", e.getMessage(), e);
-            return Response.<UserResponse>builder()
+            return Response.<LoginResponse>builder()
                     .success(false)
                     .message("Authentication failed")
                     .build();
         } catch (Exception e) {
             logger.error("Unexpected error during login for {}: {}", request, e);
-            return Response.<UserResponse>builder()
+            return Response.<LoginResponse>builder()
                     .success(false)
                     .message("An unexpected error occurred during login")
                     .build();
         }
     }
-
 
     @Override
     public Response<UserResponse> logout(String authHeader) {
@@ -419,6 +459,7 @@ public class AuthenticationService implements AuthenticationManager {
         logger.info("Delete user response {}",response);
         return response;
     }
+
     @Override
     public Response<UserResponse> updatePassword(Long id, PasswordUpdateRequest request) {
         Response<UserResponse> response = new Response<>();
@@ -465,7 +506,6 @@ public class AuthenticationService implements AuthenticationManager {
         logger.info("Update password response {}",response);
         return response;
     }
-
 
     @Override
     public Response<UserResponse> updateProfileImage(Long id, MultipartFile image) {

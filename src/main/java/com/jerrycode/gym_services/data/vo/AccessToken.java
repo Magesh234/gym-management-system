@@ -2,7 +2,7 @@ package com.jerrycode.gym_services.data.vo;
 
 import lombok.Data;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity

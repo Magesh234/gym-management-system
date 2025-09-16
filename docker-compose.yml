@@ -6,11 +6,26 @@ services:
     ports:
       - "8090:8090"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/fitnessCenterDB?useSSL=false&allowPublicKeyRetrieval=true
+      # Set Docker profile
+      - SPRING_PROFILES_ACTIVE=docker
+      
+      # Override database configuration via environment variables (fallback)
+      - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/fitnessCenterDB?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=root
       - SPRING_DATASOURCE_PASSWORD=mysql_password
-      - SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT=org.hibernate.dialect.MySQL5Dialect
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=com.mysql.cj.jdbc.Driver
+      
+      # JPA/Hibernate Configuration - Updated to use MySQLDialect
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.MySQLDialect
       - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_SHOW_SQL=true
+      
+      # Connection Pool Settings
+      - SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT=20000
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+      - SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=2
+      
+      # Application Configuration
       - EASYSMS_API_KEY=beem_api_key
       - EASYSMS_API_SECRET=beem_api_secret
       - EASYSMS_API_SENDERID=sender_id
@@ -24,15 +39,21 @@ services:
       - uploads:/var/uploads
     networks:
       - gym-network
+    restart: unless-stopped
 
   db:
-    image: mysql:5.7
-    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=0"]
+    image: mysql:8.0
+    command: [
+      "--innodb-buffer-pool-size=64M", 
+      "--performance-schema=0"
+    ]
     environment:
       - MYSQL_ROOT_PASSWORD=mysql_password
       - MYSQL_DATABASE=fitnessCenterDB
+      - MYSQL_CHARACTER_SET_SERVER=utf8mb4
+      - MYSQL_COLLATION_SERVER=utf8mb4_unicode_ci
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
@@ -40,8 +61,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
     networks:
       - gym-network
+    restart: unless-stopped
 
 volumes:
   db_data:

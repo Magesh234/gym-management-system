@@ -4,8 +4,8 @@ import com.jerrycode.gym_services.data.dao.DiscountRepository;
 import com.jerrycode.gym_services.data.vo.Discount;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
-
+import jakarta.annotation.PostConstruct;
+import java.math.BigDecimal;
 
 @Component
 public class DiscountDataInitializer {
@@ -21,25 +21,25 @@ public class DiscountDataInitializer {
         if (discountRepository.count() == 0) {
             Discount none = Discount.builder()
                     .name("None")
-                    .percentage(0)
+                    .percentage(BigDecimal.valueOf(0))
                     .active(false)
                     .build();
 
             Discount couple = Discount.builder()
                     .name("Couple")
-                    .percentage(15)
+                    .percentage(BigDecimal.valueOf(15))
                     .active(true)
                     .build();
 
             Discount family = Discount.builder()
                     .name("Family")
-                    .percentage(20)
+                    .percentage(BigDecimal.valueOf(20))
                     .active(true)
                     .build();
 
             Discount corporate = Discount.builder()
                     .name("Corporate")
-                    .percentage(25)
+                    .percentage(BigDecimal.valueOf(25))
                     .active(true)
                     .build();
 

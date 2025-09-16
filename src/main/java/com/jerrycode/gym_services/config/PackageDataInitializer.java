@@ -4,7 +4,7 @@ import com.jerrycode.gym_services.data.dao.PackageRepository;
 import com.jerrycode.gym_services.data.vo.Packages;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 
 @Component
 public class PackageDataInitializer {

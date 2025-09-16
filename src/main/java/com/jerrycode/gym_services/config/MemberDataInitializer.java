@@ -4,7 +4,7 @@ import com.jerrycode.gym_services.data.dao.MemberRepository;
 import com.jerrycode.gym_services.data.vo.Member;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 
 @Component
 public class MemberDataInitializer {

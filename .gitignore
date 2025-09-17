@@ -31,3 +31,70 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Large Files ###
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+### Log Files ###
+*.log
+logs/
+
+### Temporary Files ###
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+### OS Generated Files ###
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+### Database Files ###
+*.db
+*.sqlite
+*.sqlite3
+
+### Backup Files ###
+*.bak
+*.backup
+
+### Large Media Files ###
+*.mp4
+*.avi
+*.mov
+*.wmv
+*.flv
+*.mkv
+*.mp3
+*.wav
+*.flac
+
+### Node.js (if you ever add frontend) ###
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+### Environment Files ###
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+### Maven/Gradle Wrapper JARs (Exception) ###
+# Allow wrapper jars but block all other jars
+!maven-wrapper.jar
+!gradle-wrapper.jar
